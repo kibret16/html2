@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en-US">
+
+<head>
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<meta name="msapplication-navbutton-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="HTML">
+<meta name="application-name" content="HTML">
+<meta name="msapplication-TileColor" content="#000000">
+<meta name="msapplication-TileImage" content="icon.png">
+<meta name="msapplication-config" content="browserconfig.xml">
+<meta name="description" content="HTML">
+<title>HTML</title>
+<link rel='manifest' href='manifest.json'>
+<link rel="stylesheet" href="style.css">
+
+<link rel="icon" type="image/png" sizes="any" href="icon.png">
+
+</head>
+
+<body id="root" class="hide-code">
+<!-- Password Modal -->
+<div id="password-modal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.85);z-index:10000;display:flex;align-items:center;justify-content:center;">
+  <form id="password-form" style="background:#222;padding:2em;border-radius:8px;box-shadow:0 0 20px #000;text-align:center;">
+    <label id="password-label" for="password-input" style="color:#fff;font-size:1.2em;">Enter Password</label><br>
+    <input type="password" id="password-input" style="margin:1em 0;padding:0.5em;font-size:1em;width:80%;" autocomplete="off" required />
+    <br>
+    <button type="submit" style="padding:0.5em 2em;font-size:1em;">Submit</button>
+    <div id="password-error" style="color:#f88;margin-top:1em;display:none;">Password required.</div>
+  </form>
+</div>
+<iframe id="display" srcdoc="" allowtransparency="true"></iframe>
+<textarea id="code" placeholder="Enter HTML here" aria-label="HTML code editor"></textarea>
+<footer>
+  <button onclick="toggleCode()">&lt; &gt;</button>
+<script>
+  // Register service worker for PWA
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('pwabuilder-sw.js')
+        .then(function(registration) {
+          console.log('Service Worker registered with scope:', registration.scope);
+        })
+        .catch(function(error) {
+          console.log('Service Worker registration failed:', error);
+        });
+    });
+  }
+</script>
+
+<style>
+
+  body {
+    background: transparent;
+  }
+
+  body.hide-code #code {
+    height: 0;
+    padding: 0;
+    z-index: -1;
+    visibility: hidden;
+  }
+
+  #code {
+    display: block;
+    width: 80%;
+    height: 80vh;
+    font-family: monospace;
+    font-size: small;
+    padding: 0.6em;
+    position: absolute;
+    bottom: 0;
+    z-index: 99;
+    margin: 1em;
+  }
+
+  iframe {
+    width: 100vw;
+    height: 100vh;
+    border: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+  }
+
+  footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  footer button {
+    position: fixed;
+    font-size: 1em;
+    bottom: 0;
+    right: 0;
+    margin: 1em;
+    padding: 0.5em;
+    z-index: 999;
+  }
+</style>
+
+<script>
+  const body = document.getElementById('root');
+  const iframe = document.getElementById('display');
+  const code = document.getElementById('code');
+  const passwordModal = document.getElementById('password-modal');
+  const passwordForm = document.getElementById('password-form');
+  const passwordInput = document.getElementById('password-input');
+  const passwordError = document.getElementById('password-error');
+
+  function toggleCode() {
+    body.classList.toggle('hide-code');
+  }
+
+  function setLocal(name, value) {
+    localStorage.setItem(name, JSON.stringify(value));
+  }
+
+  function getLocal(name) {
+    return JSON.parse(localStorage.getItem(name));
+  }
+
+  // Password modal logic
+  function showPasswordModal(createMode = false) {
+    passwordModal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    code.style.display = 'none';
+    iframe.style.display = 'none';
+    passwordInput.value = '';
+    passwordInput.focus();
+    passwordError.style.display = 'none';
+    const label = document.getElementById('password-label');
+    if (createMode) {
+      label.textContent = 'Create Password';
+    } else {
+      label.textContent = 'Enter Password';
+    }
+  }
+
+  function hidePasswordModal() {
+    passwordModal.style.display = 'none';
+    document.body.style.overflow = '';
+    code.style.display = '';
+    iframe.style.display = '';
+  }
+
+  function loadPageContent() {
+    code.value = getLocal('code') || '';
+    iframe.srcdoc = code.value;
+    code.addEventListener('input', () => {
+      setLocal('code', code.value);
+      iframe.srcdoc = getLocal('code');
+    });
+  }
+
+  let createPasswordMode = false;
+
+  passwordForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const pwd = passwordInput.value.trim();
+    if (pwd.length === 0) {
+      passwordError.textContent = 'Password required.';
+      passwordError.style.display = 'block';
+      return;
+    }
+    if (createPasswordMode) {
+      setLocal('page_password', pwd);
+      passwordError.style.display = 'none';
+      hidePasswordModal();
+      loadPageContent();
+    } else {
+      const saved = getLocal('page_password');
+      if (pwd === saved) {
+        passwordError.style.display = 'none';
+        hidePasswordModal();
+        loadPageContent();
+      } else {
+        passwordError.textContent = 'Incorrect password.';
+        passwordError.style.display = 'block';
+      }
+    }
+  });
+
+  window.addEventListener('load', () => {
+    const saved = getLocal('page_password');
+    if (!saved) {
+      createPasswordMode = true;
+      showPasswordModal(true);
+    } else {
+      createPasswordMode = false;
+      showPasswordModal(false);
+    }
+  });
+</script>
+<script>
+
+  if ("serviceWorker" in navigator) {
+    if (navigator.serviceWorker.controller) {
+      console.log("[PWA Builder] active service worker found, no need to register");
+    } else {
+      navigator.serviceWorker
+        .register("pwabuilder-sw.js", {
+          scope: "./"
+        })
+        .then(function(reg) {
+          console.log("[PWA Builder] Service worker has been registered for scope: " + reg.scope);
+        });
+    }
+  }
+
+  function loadHTML() {
+    var x = document.getElementById("code-text").value;
+    document.getElementById("show-output").srcdoc = x ;
+  }
+
+</script>
+
+</body>
+
+</html>
